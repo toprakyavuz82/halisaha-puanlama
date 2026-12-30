@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Halı Saha Oyuncu Puanlama</title>
+  <title>Halı Saha Oyuncu Puanlama ve Maç Organizasyonu</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -22,11 +22,14 @@
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
     header h1 { font-size: 1.4rem; display: flex; align-items: center; gap: 8px; }
     .voter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--card); padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 16px; }
-    select, input[type="text"], button { border-radius: 8px; border: 1px solid var(--border); padding: 8px 12px; font-size: 0.95rem; background: #0f172a; color: var(--text); }
+    select, input[type="text"], input[type="date"], button { border-radius: 8px; border: 1px solid var(--border); padding: 8px 12px; font-size: 0.95rem; background: #0f172a; color: var(--text); }
     button { cursor: pointer; background: var(--accent); color: #052e16; font-weight: 600; border: none; transition: 0.15s; }
-    button:hover { background: var(--accent-dark); color: #fff; }
+    button:hover:not(:disabled) { background: var(--accent-dark); color: #fff; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
-    button.secondary:hover { background: var(--card-hover); }
+    button.secondary:hover:not(:disabled) { background: var(--card-hover); }
+    button.danger { background: #ef4444; color: #fff; }
+    button.danger:hover:not(:disabled) { background: #dc2626; }
     .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
     .tab { padding: 8px 16px; border-radius: 8px; background: var(--card); color: var(--muted); border: 1px solid var(--border); cursor: pointer; font-weight: 600; }
     .tab.active { background: var(--accent); color: #052e16; border-color: var(--accent); }
@@ -37,7 +40,7 @@
     .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; background: #334155; color: #e2e8f0; }
     .badge.gk { background: #1d4ed8; color: #fff; }
     .badge.score { background: var(--accent); color: #052e16; font-weight: 700; font-size: 0.85rem; }
-    .slider-row { display: grid; grid-template-columns: 95px 1fr 28px; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.85rem; color: var(--muted); }
+    .slider-row { display: grid; grid-template-columns: 110px 1fr 28px; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.85rem; color: var(--muted); }
     input[type="range"] { width: 100%; accent-color: var(--accent); }
     .val { text-align: right; color: var(--text); font-weight: 600; }
     table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
@@ -51,57 +54,94 @@
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .hidden { display: none; }
     .note { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
+    .match-setup { background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 16px; }
+    .match-setup .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .player-select-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .player-select-item { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; background: #0f172a; color: var(--muted); font-weight: 600; user-select: none; }
+    .player-select-item.selected { border-color: var(--accent); color: #fff; background: #14532d; }
+    .player-select-item.gk { border-color: #1d4ed8; background: #1e3a8a; color: #fff; }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>⚽ Halı Saha Oyuncu Puanlama</h1>
-      <span id="statusText" class="badge">27 Oyuncu</span>
+      <h1>⚽ Halı Saha Oyuncu Puanlama ve Maç Organizasyonu</h1>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="statusText" class="badge">27 Oyuncu</span>
+        <button class="secondary" id="toggleSettingsBtn" onclick="toggleSettingsModal()">Ayarlar</button>
+      </div>
     </header>
-
-    <div class="voter-bar">
-      <label for="voterSelect"><strong>Puan veren:</strong></label>
-      <select id="voterSelect"></select>
-      <button class="secondary" onclick="exportJSON()">JSON Dışa Aktar</button>
-      <label class="tab" style="margin:0; font-size:0.9rem;">
-        JSON İçe Aktar
-        <input type="file" accept=".json" style="display:none" onchange="importJSON(event)" />
-      </label>
+    <!-- Ayarlar (Oyuncu Puanlama ve Veri Yönetimi) -->
+    <div id="settingsSection" class="match-setup hidden">
+      <div class="header">
+        <h2>👥 Oyuncu Puanlama ve Ayarlar</h2>
+        <button class="secondary" onclick="toggleSettingsModal()">Kapat</button>
+      </div>
+      <div class="voter-bar">
+        <label for="voterSelect"><strong>Puan Veren:</strong></label>
+        <select id="voterSelect"></select>
+        <button class="secondary" onclick="exportJSON()">JSON Dışa Aktar</button>
+        <label class="tab" style="margin:0; font-size:0.9rem;">
+          JSON İçe Aktar
+          <input type="file" accept=".json" style="display:none" onchange="importJSON(event)" />
+        </label>
+      </div>
+      <div class="note">Kendi ismini seç, diğer oyuncuları 1–10 arası puanla.</div>
+      <div id="playersGrid" class="grid"></div>
+      <div class="actions">
+        <button class="danger" onclick="resetAllVotes()">Tüm Oyları Sıfırla</button>
+      </div>
     </div>
-
+    <!-- Ana Navigasyon -->
     <div class="tabs">
-      <div class="tab active" onclick="switchTab('rate', this)">Puanla</div>
+      <div class="tab active" onclick="switchTab('match', this)">Maç Katılım</div>
       <div class="tab" onclick="switchTab('results', this)">Ortalamalar</div>
       <div class="tab" onclick="switchTab('teams', this)">Dengeli Takım Kur</div>
     </div>
-
-    <section id="tab-rate">
-      <p class="note">Kendi ismini seç, diğer oyuncuları 1–10 arası puanla. Veriler tarayıcıda otomatik kaydedilir.</p>
-      <div id="playersGrid" class="grid"></div>
+    <!-- Maç Katılım Sekmesi -->
+    <section id="tab-match">
+      <div class="match-setup">
+        <div class="header">
+          <h2>📅 Maç Tarihi ve Katılım</h2>
+          <span id="attendanceBadge" class="badge score">0 / 14 Katılımcı • 0 / 2 KL</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:14px;">
+          <label for="matchDate"><strong>Maç Günü:</strong></label>
+          <input type="date" id="matchDate" onchange="onMatchDateChange()" />
+          <label for="matchPlayerSelect"><strong>Oyuncu:</strong></label>
+          <select id="matchPlayerSelect"></select>
+        </div>
+        <p class="note">İlk 14 kişi kayıt yaptırabilir. 12 saha oyuncusu dolduğunda kalan 2 kontenjan yalnızca kaleci (KL) seçimine açılır.</p>
+        <div id="playerSelectButtons" class="player-select-list"></div>
+        <div class="actions">
+          <button id="joinPlayerBtn" onclick="joinMatch(false)">Geliyorum (Oyuncu)</button>
+          <button id="joinGkBtn" onclick="joinMatch(true)">Geliyorum (Kaleci)</button>
+          <button class="secondary" onclick="leaveMatch()">İptal Et / Çık</button>
+          <button class="danger" onclick="clearMatchList()">Listeyi Temizle</button>
+        </div>
+      </div>
     </section>
-
+    <!-- Ortalamalar Sekmesi -->
     <section id="tab-results" class="hidden">
-      <p class="note">İçe aktarılan tüm oyların ortalamaları aşağıda hesaplanır.</p>
+      <p class="note">İçe aktarılan veya yerel olarak verilen tüm oyların ortalamaları aşağıda hesaplanır.</p>
       <div style="overflow-x:auto;">
         <table id="resultsTable">
           <thead>
             <tr>
-              <th>#</th><th>Oyuncu</th><th>Kalecilik</th><th>Şut</th><th>Kondisyon</th><th>Defans/Pas</th><th>Genel</th><th>Oy Sayısı</th>
+              <th>#</th><th>Oyuncu</th><th>Şut</th><th>Çalım</th><th>Pas</th><th>Oyun Kurma</th><th>Defans</th><th>Genel</th><th>Oy Sayısı</th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
     </section>
-
+    <!-- Dengeli Takım Kur Sekmesi -->
     <section id="tab-teams" class="hidden">
-      <p class="note">Genel puana göre kaleci ve şutör dengesini gözeterek iki eşit takım oluşturur.</p>
-      <button onclick="generateTeams()">Takımları Dengele</button>
+      <p class="note">Kayıtlı 14 kişiden 2 kaleciyi ayrı takımlara atar, kalan 12 saha oyuncusunu Genel Puanlarına göre yılan (snake) algoritmasıyla dengeli dağıtır.</p>
+      <button onclick="generateTeams()">Takımları Dengeli Kur</button>
       <div id="teamsOutput" class="teams"></div>
     </section>
   </div>
-
   <script>
     const PLAYERS = [
       "Yavuz Toprak", "Fuat Kaya", "İlhami Tuğral", "İsmail (Kaleci)",
@@ -112,52 +152,92 @@
       "Serkan Besli", "Uğur Çakır", "Mehmet Ayata", "Mehmet Bozkurt",
       "Mustafa Ertürk", "Orhan Taşkın", "Serdar Kartal"
     ];
-
     const CRITERIA = [
-      { key: "gk", label: "Kalecilik" },
       { key: "shoot", label: "Şut" },
-      { key: "pace", label: "Kondisyon" },
-      { key: "def", label: "Defans/Pas" }
+      { key: "dribble", label: "Çalım Becerisi" },
+      { key: "pass", label: "Pas" },
+      { key: "playmaking", label: "Oyun Kurma" },
+      { key: "def", label: "Defans" }
     ];
-
-    const STORAGE_KEY = "halisaha_ratings_v1";
+    const STORAGE_KEY = "halisaha_ratings_v2";
+    const MATCH_KEY_PREFIX = "halisaha_match_";
     let allVotes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     let currentVoter = localStorage.getItem("halisaha_voter") || PLAYERS[0];
-
+    let showSettings = false;
+    const matchDateInput = document.getElementById("matchDate");
+    let matchDate = localStorage.getItem(MATCH_KEY_PREFIX + "last_date") || new Date().toISOString().split("T")[0];
+    matchDateInput.value = matchDate;
+    let matchPlayers = loadMatchPlayers(matchDate);
+    function loadMatchPlayers(date) {
+      return JSON.parse(localStorage.getItem(MATCH_KEY_PREFIX + date) || "[]");
+    }
+    function saveMatchState() {
+      localStorage.setItem(MATCH_KEY_PREFIX + "last_date", matchDate);
+      localStorage.setItem(MATCH_KEY_PREFIX + matchDate, JSON.stringify(matchPlayers));
+      renderMatchSelection();
+    }
+    function onMatchDateChange() {
+      matchDate = matchDateInput.value;
+      matchPlayers = loadMatchPlayers(matchDate);
+      saveMatchState();
+    }
     const voterSelect = document.getElementById("voterSelect");
+    const matchPlayerSelect = document.getElementById("matchPlayerSelect");
     PLAYERS.forEach(p => {
-      const opt = document.createElement("option");
-      opt.value = p; opt.textContent = p;
-      if (p === currentVoter) opt.selected = true;
-      voterSelect.appendChild(opt);
+      const opt1 = document.createElement("option");
+      opt1.value = p; opt1.textContent = p;
+      if (p === currentVoter) opt1.selected = true;
+      voterSelect.appendChild(opt1);
+      const opt2 = document.createElement("option");
+      opt2.value = p; opt2.textContent = p;
+      if (p === currentVoter) opt2.selected = true;
+      matchPlayerSelect.appendChild(opt2);
     });
-
     voterSelect.addEventListener("change", () => {
       currentVoter = voterSelect.value;
+      matchPlayerSelect.value = currentVoter;
       localStorage.setItem("halisaha_voter", currentVoter);
       renderPlayers();
+      renderMatchSelection();
     });
-
+    matchPlayerSelect.addEventListener("change", () => {
+      currentVoter = matchPlayerSelect.value;
+      voterSelect.value = currentVoter;
+      localStorage.setItem("halisaha_voter", currentVoter);
+      renderMatchSelection();
+    });
+    function switchTab(tabName, el) {
+      ["match", "results", "teams"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== tabName);
+      });
+      document.querySelectorAll(".tabs .tab").forEach(t => t.classList.remove("active"));
+      if (el) el.classList.add("active");
+      if (tabName === "results") renderResults();
+    }
+    function toggleSettingsModal() {
+      showSettings = !showSettings;
+      document.getElementById("settingsSection").classList.toggle("hidden", !showSettings);
+      document.getElementById("toggleSettingsBtn").textContent = showSettings ? "Gizle" : "Ayarlar";
+      if (showSettings) renderPlayers();
+    }
     function getScoreObj(voter, player) {
       if (!allVotes[voter]) allVotes[voter] = {};
-      if (!allVotes[voter][player]) allVotes[voter][player] = { gk: 5, shoot: 5, pace: 5, def: 5 };
+      if (!allVotes[voter][player]) {
+        allVotes[voter][player] = { shoot: 5, dribble: 5, pass: 5, playmaking: 5, def: 5 };
+      }
       return allVotes[voter][player];
     }
-
     function avgOf(s) {
-      return ((s.gk + s.shoot + s.pace + s.def) / 4).toFixed(1);
+      return ((s.shoot + s.dribble + s.pass + s.playmaking + s.def) / 5).toFixed(1);
     }
-
     function save() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(allVotes));
       updateStatus();
     }
-
     function updateStatus() {
       const voterCount = Object.keys(allVotes).length;
       document.getElementById("statusText").textContent = PLAYERS.length + " Oyuncu • " + voterCount + " Oy";
     }
-
     function renderPlayers() {
       const grid = document.getElementById("playersGrid");
       grid.innerHTML = "";
@@ -176,7 +256,7 @@
             <div class="slider-row">
               <span>${c.label}</span>
               <input type="range" min="1" max="10" value="${s[c.key]}"
-                oninput="updateScore('${player}', '${c.key}', this.value, this.nextElementSibling)" />
+                oninput="updateScore('${player.replace(/'/g, "\\'")}', '${c.key}', this.value, this.nextElementSibling)" />
               <span class="val">${s[c.key]}</span>
             </div>
           `).join("")}
@@ -185,7 +265,6 @@
       });
       updateStatus();
     }
-
     function updateScore(player, key, val, el) {
       const s = getScoreObj(currentVoter, player);
       s[key] = Number(val);
@@ -194,24 +273,121 @@
       if (avgEl) avgEl.textContent = avgOf(s);
       save();
     }
-
+    function resetAllVotes() {
+      if (confirm("Tüm oylar sıfırlanacaktır. Onaylıyor musunuz?")) {
+        allVotes = {};
+        save();
+        renderPlayers();
+        renderResults();
+      }
+    }
+    function exportJSON() {
+      const dataStr = JSON.stringify({ allVotes, matchDate, matchPlayers }, null, 2);
+      const blob = new Blob([dataStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "halisaha_verileri_" + matchDate + ".json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.allVotes) {
+            allVotes = parsed.allVotes;
+          } else {
+            allVotes = parsed;
+          }
+          save();
+          renderPlayers();
+          renderResults();
+          alert("Veriler başarıyla içe aktarıldı!");
+        } catch (err) {
+          alert("Geçersiz JSON dosyası: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+    function joinMatch(isGk) {
+      const playerName = matchPlayerSelect.value;
+      if (matchPlayers.length >= 14) {
+        alert("Maç listesi dolmuştur (Maksimum 14 kişi).");
+        return;
+      }
+      if (matchPlayers.some(p => p.name === playerName)) {
+        alert("Bu oyuncu zaten listede!");
+        return;
+      }
+      const gkCount = matchPlayers.filter(p => p.isGk).length;
+      const outfieldCount = matchPlayers.length - gkCount;
+      if (isGk && gkCount >= 2) {
+        alert("Listede zaten 2 kaleci bulunmaktadır.");
+        return;
+      }
+      if (!isGk && outfieldCount >= 12) {
+        alert("12 saha oyuncusu doldu! Kalan kontenjan yalnızca kaleci içindir.");
+        return;
+      }
+      matchPlayers.push({ name: playerName, isGk });
+      saveMatchState();
+    }
+    function leaveMatch() {
+      const playerName = matchPlayerSelect.value;
+      matchPlayers = matchPlayers.filter(p => p.name !== playerName);
+      saveMatchState();
+    }
+    function clearMatchList() {
+      if (confirm(matchDate + " tarihli maç katılım listesi temizlensin mi?")) {
+        matchPlayers = [];
+        saveMatchState();
+      }
+    }
+    function renderMatchSelection() {
+      const gkCount = matchPlayers.filter(p => p.isGk).length;
+      const total = matchPlayers.length;
+      const outfieldCount = total - gkCount;
+      document.getElementById("attendanceBadge").textContent = total + " / 14 Katılımcı • " + gkCount + " / 2 KL";
+      const listContainer = document.getElementById("playerSelectButtons");
+      listContainer.innerHTML = "";
+      PLAYERS.forEach(p => {
+        const item = matchPlayers.find(mp => mp.name === p);
+        const el = document.createElement("div");
+        el.className = "player-select-item" + (item ? (item.isGk ? " gk" : " selected") : "");
+        el.textContent = p + (item ? (item.isGk ? " (KL)" : " (Oyuncu)") : "");
+        el.onclick = () => {
+          matchPlayerSelect.value = p;
+          currentVoter = p;
+          voterSelect.value = p;
+          renderMatchSelection();
+        };
+        listContainer.appendChild(el);
+      });
+      const selectedName = matchPlayerSelect.value;
+      const alreadyIn = matchPlayers.some(p => p.name === selectedName);
+      document.getElementById("joinPlayerBtn").disabled = total >= 14 || alreadyIn || outfieldCount >= 12;
+      document.getElementById("joinGkBtn").disabled = total >= 14 || alreadyIn || gkCount >= 2;
+    }
     function computeAverages() {
       return PLAYERS.map(player => {
-        const voters = Object.keys(allVotes).filter(v => allVotes[v][player]);
+        const voters = Object.keys(allVotes).filter(v => allVotes[v] && allVotes[v][player]);
         if (voters.length === 0) {
-          return { player, gk: 0, shoot: 0, pace: 0, def: 0, overall: 0, count: 0 };
+          return { player, shoot: 0, dribble: 0, pass: 0, playmaking: 0, def: 0, overall: 0, count: 0 };
         }
-        const sum = { gk: 0, shoot: 0, pace: 0, def: 0 };
+        const sum = { shoot: 0, dribble: 0, pass: 0, playmaking: 0, def: 0 };
         voters.forEach(v => {
           const s = allVotes[v][player];
-          sum.gk += s.gk; sum.shoot += s.shoot; sum.pace += s.pace; sum.def += s.def;
+          sum.shoot += s.shoot; sum.dribble += s.dribble; sum.pass += s.pass; sum.playmaking += s.playmaking; sum.def += s.def;
         });
         const n = voters.length;
-        const gk = sum.gk / n, shoot = sum.shoot / n, pace = sum.pace / n, def = sum.def / n;
-        return { player, gk, shoot, pace, def, overall: (gk + shoot + pace + def) / 4, count: n };
+        const shoot = sum.shoot / n, dribble = sum.dribble / n, pass = sum.pass / n, playmaking = sum.playmaking / n, def = sum.def / n;
+        return { player, shoot, dribble, pass, playmaking, def, overall: (shoot + dribble + pass + playmaking + def) / 5, count: n };
       }).sort((a, b) => b.overall - a.overall);
     }
-
     function renderResults() {
       const tbody = document.querySelector("#resultsTable tbody");
       tbody.innerHTML = "";
@@ -220,78 +396,18 @@
         tr.innerHTML = `
           <td>${i + 1}</td>
           <td><strong>${r.player}</strong></td>
-          <td>${r.gk.toFixed(1)}</td>
           <td>${r.shoot.toFixed(1)}</td>
-          <td>${r.pace.toFixed(1)}</td>
+          <td>${r.dribble.toFixed(1)}</td>
+          <td>${r.pass.toFixed(1)}</td>
+          <td>${r.playmaking.toFixed(1)}</td>
           <td>${r.def.toFixed(1)}</td>
-          <td><span class="badge score">${r.overall.toFixed(1)}</span></td>
+          <td><span class="badge score">${r.overall.toFixed(2)}</span></td>
           <td>${r.count}</td>
         `;
         tbody.appendChild(tr);
       });
     }
-
     function generateTeams() {
-      const ranked = computeAverages();
-      const teamA = [], teamB = [];
-      let sumA = 0, sumB = 0;
-      ranked.forEach(p => {
-        if (sumA <= sumB) { teamA.push(p); sumA += p.overall; }
-        else { teamB.push(p); sumB += p.overall; }
-      });
-      document.getElementById("teamsOutput").innerHTML = `
-        <div class="card team-card">
-          <h3>Takım A (Toplam: ${sumA.toFixed(1)})</h3>
-          <ul class="team-list">
-            ${teamA.map(p => `<li><span>${p.player}</span><span>${p.overall.toFixed(1)}</span></li>`).join("")}
-          </ul>
-        </div>
-        <div class="card team-card">
-          <h3>Takım B (Toplam: ${sumB.toFixed(1)})</h3>
-          <ul class="team-list">
-            ${teamB.map(p => `<li><span>${p.player}</span><span>${p.overall.toFixed(1)}</span></li>`).join("")}
-          </ul>
-        </div>
-      `;
-    }
-
-    function exportJSON() {
-      const blob = new Blob([JSON.stringify(allVotes, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "halisaha-oylar-" + currentVoter.toLowerCase().replace(/\s+/g, "-") + ".json";
-      a.click();
-    }
-
-    function importJSON(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const data = JSON.parse(reader.result);
-          allVotes = { ...allVotes, ...data };
-          save();
-          renderPlayers();
-          renderResults();
-          alert("Oylar başarıyla içe aktarıldı!");
-        } catch {
-          alert("Geçersiz JSON dosyası.");
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    function switchTab(id, el) {
-      document.querySelectorAll(".tab").forEach(t => { if (t.onclick) t.classList.remove("active"); });
-      el.classList.add("active");
-      ["rate", "results", "teams"].forEach(k => {
-        document.getElementById("tab-" + k).classList.toggle("hidden", k !== id);
-      });
-      if (id === "results") renderResults();
-    }
-
-    renderPlayers();
-  </script>
-</body>
-</html>
+      const out = document.getElementById("teamsOutput");
+      if (matchPlayers.length !== 14) {
+   
